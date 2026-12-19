@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360">
+<rect width="1280" height="360" fill="#0c1220"/>
+<g transform="translate(72,94) scale(2.4)"><path fill="#9989ff" d="M1 28V4h7l16 16V4h7v24h-7L8 12v16Z"/><path fill="#6553ed" d="M8 12l16 16v-8L8 4Z"/></g>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="170" y="155" fill="white" font-size="66" font-weight="700" letter-spacing="10">NEXORA</text>
+<text x="75" y="222" fill="#b5bed1" font-size="32">Intelligence for every operation.</text>
+<text x="76" y="287" fill="#8c81ec" font-size="17" letter-spacing="3">V1.1   /   NAEEM ALMOUSA</text></g>
+<g fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path stroke="#978aff" d="M648 220L717 182 779 202 833 125 905 154 982 76 1039 112 1104 91 1154 113 1211 48"/><path stroke="#43d6b1" d="M648 277L717 235 779 247 833 188 905 220 982 162 1039 205 1104 172 1154 192 1211 144"/></g></svg>

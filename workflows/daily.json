@@ -1,0 +1,418 @@
+{
+  "id": "Nexora11DailyJob",
+  "name": "NEXORA • Daily Business Report",
+  "active": false,
+  "nodes": [
+    {
+      "id": "38a3e6ea-7548-dc4c-8719-6ddf9f9669a4",
+      "name": "Authenticated request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nexora-daily",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "c84ace6f-0c91-cef8-e839-0551674dbd3f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraTriggerKey",
+          "name": "NEXORA trigger"
+        }
+      }
+    },
+    {
+      "id": "1071ce7d-f9fb-fef0-f0fd-b246325e8e13",
+      "name": "Schedule UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 50 23 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d0474c41-e7a2-aaee-7bd6-bf0bea7cd5d4",
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/begin",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({flow:'daily',key:$json.body?.key ?? ('scheduled-daily-'+$execution.id),fault:$json.body?.fault ?? 'normal',parent:$json.body?.parent ?? null,engineId:String($execution.id)}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      }
+    },
+    {
+      "id": "ba07eb65-8c4a-abee-3e82-07acd4996fce",
+      "name": "New request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cd041cf1-515c-a895-54ea-8d6aa7e2f3a1",
+              "leftValue": "={{ $json.claimed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b7e68b68-9292-166d-9937-0f3ad5e26d47",
+      "name": "Existing result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        460,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0e95c074-6dac-c436-17a5-143199059342",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/fail",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$('Start run').first().json.id}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      }
+    },
+    {
+      "id": "eea7de74-cf52-26d6-d745-d86927de04f4",
+      "name": "Read daily metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$json.id}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7722e652-b367-a9b6-bc86-09bd2bcb456e",
+      "name": "Review needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2fbb4724-3640-6f97-e6e0-3c60a0a2b5d0",
+              "leftValue": "={{ $json.failures + $json.open + $json.overdue > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e167dfa7-d778-066a-7b96-222ae86a86eb",
+      "name": "Queue for review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1150,
+        -180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/store",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$json.id,attention:true}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5f93c0e9-5e76-3df4-c0bc-8eed6729efa7",
+      "name": "Archive snapshot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1150,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/store",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$json.id,attention:false}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Authenticated request": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule UTC": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "New request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New request?": {
+      "main": [
+        [
+          {
+            "node": "Read daily metrics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Existing result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read daily metrics": {
+      "main": [
+        [
+          {
+            "node": "Review needed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review needed?": {
+      "main": [
+        [
+          {
+            "node": "Queue for review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Archive snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue for review": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Archive snapshot": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "executionTimeout": 120
+  }
+}

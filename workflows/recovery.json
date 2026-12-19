@@ -1,0 +1,509 @@
+{
+  "id": "Nexora11Recovery",
+  "name": "NEXORA • Incident Management and Recovery",
+  "active": false,
+  "nodes": [
+    {
+      "id": "59160dd2-d7ac-6cb6-0ffe-ef80af226b2d",
+      "name": "Authenticated request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nexora-recovery",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "2c1dd88a-c2fa-55d7-0710-2d0bb1e1d3f2",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraTriggerKey",
+          "name": "NEXORA trigger"
+        }
+      }
+    },
+    {
+      "id": "63740add-5003-d74f-3144-9f555614e173",
+      "name": "Schedule UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */5 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "935e9a79-0eea-ce0f-8930-a47562023070",
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/begin",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({flow:'recovery',key:$json.body?.key ?? ('scheduled-recovery-'+$execution.id),fault:$json.body?.fault ?? 'normal',parent:$json.body?.parent ?? null,engineId:String($execution.id)}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      }
+    },
+    {
+      "id": "d343e178-d612-2562-ef5e-a1dd30f82199",
+      "name": "New request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4bdcc1d2-7801-9eb6-8715-45cb2e9ca573",
+              "leftValue": "={{ $json.claimed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5276b6d6-64e0-f596-90e9-aa2b41ea803a",
+      "name": "Existing result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        460,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fe03b56e-ead1-20c8-95b4-e2b6cee9567c",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/fail",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$('Start run').first().json.id}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      }
+    },
+    {
+      "id": "7a46134a-6fcb-f36a-7516-a8bbbfd854d2",
+      "name": "Detect interrupted jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        230,
+        360
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/expire",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      }
+    },
+    {
+      "id": "e3be98e0-523e-2634-8c12-07539a885766",
+      "name": "Acknowledge incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$json.id}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e68c2c30-45a6-a0f4-e25a-eca32bbf906c",
+      "name": "Already restored?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0214f823-a560-3927-af7c-a4efe727395a",
+              "leftValue": "={{ $json.restored === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3800b60c-7921-5d6f-3185-aa2eca06e132",
+      "name": "Resume sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1150,
+        180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/nexora-sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({parent:$json.parent,key:'recovery-'+$json.id}) }}",
+        "options": {
+          "timeout": 35000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraTriggerKey",
+          "name": "NEXORA trigger"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7e41779b-0f93-492d-615b-407191f338d1",
+      "name": "Child succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1380,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3badd293-d9f2-5300-743c-a413cb00e8e2",
+              "leftValue": "={{ $json.status === 'success' && $json.cursor === 5 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2d81201c-4ad5-d2a0-f8d2-221a2af933d2",
+      "name": "Verify and resolve",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1610,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://dashboard:4318/api/v1/worker/resolve",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({id:$('Start run').first().json.id}) }}",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "NexoraWorkerAuth",
+          "name": "NEXORA worker"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Authenticated request": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule UTC": {
+      "main": [
+        [
+          {
+            "node": "Detect interrupted jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "New request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New request?": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Existing result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge incident": {
+      "main": [
+        [
+          {
+            "node": "Already restored?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already restored?": {
+      "main": [
+        [
+          {
+            "node": "Verify and resolve",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resume sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume sync": {
+      "main": [
+        [
+          {
+            "node": "Child succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Child succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Verify and resolve",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and resolve": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "executionTimeout": 120
+  }
+}

@@ -1,0 +1,107 @@
+name: nexora11
+x-engine: &engine
+  image: docker.n8n.io/n8nio/n8n:2.50.16@sha256:f2531b82433134a65f364167aa6b0e7999475e4b4683a54aedf665aabb75154a
+  pull_policy: never
+  user: node
+  networks: [lab]
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  init: true
+services:
+  dashboard:
+    <<: *engine
+    entrypoint: ["node", "server.js"]
+    working_dir: /opt/nexora
+    environment:
+      PORT: "4318"
+      PUBLIC_PORT: "${NX_PORT:-14318}"
+      NEXORA_COMPOSE: "1"
+    volumes:
+      - appdata:/home/node
+      - ${NX_STAGE:-./.runtime}/app:/opt/nexora:ro
+    secrets: [worker,trigger]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4318/api/v1/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 5
+  n8n:
+    <<: *engine
+    entrypoint: ["node","/opt/boot.mjs"]
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    volumes:
+      - engine:/home/node/.n8n
+      - ./workflows:/opt/workflows:ro
+      - ./boot.mjs:/opt/boot.mjs:ro
+    secrets: [worker,trigger,owner,encryption]
+    environment:
+      N8N_EDITOR_BASE_URL: http://localhost:${NX_EDITOR:-15689}
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_PUBLIC_API_DISABLED: "true"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"
+      EXECUTIONS_TIMEOUT: "120"
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch('http://127.0.0.1:5678/healthz/readiness').then(r => {
+            if (!r.ok) process.exit(1)
+            const { DatabaseSync } = require('node:sqlite')
+            const db = new DatabaseSync('/home/node/.n8n/database.sqlite', {readOnly:true})
+            const rows = db.prepare("SELECT webhookPath FROM webhook_entity WHERE method = 'POST'").all()
+            db.close()
+            const paths = new Set(rows.map(row => row.webhookPath))
+            process.exit(['sync','follow','daily','recovery'].every(flow => paths.has('nexora-' + flow)) ? 0 : 1)
+          }).catch(() => process.exit(1))
+      start_period: 600s
+      interval: 6s
+      timeout: 4s
+      retries: 6
+  gateway:
+    <<: *engine
+    entrypoint: ["node","/opt/gateway.mjs"]
+    networks: [lab, edge]
+    read_only: true
+    volumes:
+      - ./gateway.mjs:/opt/gateway.mjs:ro
+    ports:
+      - "127.0.0.1:${NX_PORT:-14318}:4318"
+      - "127.0.0.1:${NX_EDITOR:-15689}:5678"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4318/api/v1/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 8s
+      timeout: 5s
+      retries: 6
+networks:
+  edge: {}
+  lab:
+    internal: true
+volumes:
+  appdata: {}
+  engine: {}
+secrets:
+  worker:
+    file: ${NX_STAGE:-./.runtime}/worker
+  trigger:
+    file: ${NX_STAGE:-./.runtime}/trigger
+  owner:
+    file: ${NX_STAGE:-./.runtime}/owner
+  encryption:
+    file: ${NX_STAGE:-./.runtime}/encryption

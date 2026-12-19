@@ -1,0 +1,47 @@
+name: NEXORA V1.1 verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NX_PYTHON: python3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: node smoke.mjs
+      - run: node --check public/app.js && node --check public/ar.js
+      - run: node make-workflows.mjs && git diff --exit-code workflows
+      - run: docker compose config --quiet
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+  integration:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NX_STAGE: ./.runtime-qa
+      NX_PORT: "14328"
+      NX_EDITOR: "15699"
+      COMPOSE_PROJECT_NAME: nexora11qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: node setup.mjs --qa
+      - name: Provide read access to the isolated image user on the disposable runner
+        run: |
+          sudo setfacl -R -m u:1000:rX .runtime-qa
+      - run: docker pull docker.n8n.io/n8nio/n8n:2.50.16@sha256:f2531b82433134a65f364167aa6b0e7999475e4b4683a54aedf665aabb75154a
+      - run: docker compose up --no-build --wait --wait-timeout 720
+      - run: node integration.mjs
+      - run: node restart.mjs
+      - if: always()
+        run: docker compose stop

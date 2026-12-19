@@ -1,0 +1,17 @@
+{
+  "name": "nexora",
+  "version": "1.1.0-rc.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.24.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test verify.test.js upgrade.test.js",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
